@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Ekstrakurikuler Sekolah</title>
+    <!-- Muat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Muat Font Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+
+        /* Konfigurasi Tema (Default: Light Blue/Teal) */
+        :root {
+            --color-primary: 200, 80%, 30%; /* Dark Teal */
+            --color-secondary: 200, 80%, 40%;
+            --color-accent: 25, 90%, 60%; /* Orange */
+            --bg-base: 0, 0%, 100%; /* White */
+            --text-base: 0, 0%, 10%; /* Black */
+            --card-bg: 0, 0%, 95%; /* Light Gray */
+            --border-color: 0, 0%, 85%;
+        }
+        .theme-dark {
+            --color-primary: 250, 60%, 50%; /* Purple */
+            --color-secondary: 250, 60%, 60%;
+            --color-accent: 330, 80%, 60%; /* Pink */
+            --bg-base: 240, 10%, 15%; /* Dark Blue/Gray */
+            --text-base: 0, 0%, 90%; /* Light White */
+            --card-bg: 240, 10%, 20%; /* Darker Card */
+            --border-color: 240, 10%, 30%;
+        }
+
+        .bg-base { background-color: hsl(var(--bg-base)); }
+        .text-base-color { color: hsl(var(--text-base)); }
+        .bg-card { background-color: hsl(var(--card-bg)); }
+        .border-base { border-color: hsl(var(--border-color)); }
+        .text-primary { color: hsl(var(--color-primary)); }
+        .border-primary { border-color: hsl(var(--color-primary)); }
+        .btn-primary {
+            background-color: hsl(var(--color-primary));
+            color: white;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover {
+            background-color: hsl(var(--color-secondary));
+            transform: translateY(-1px);
+        }
+        .text-accent { color: hsl(var(--color-accent)); }
+        .btn-accent {
+            background-color: hsl(var(--color-accent));
+            color: white;
+        }
+        .btn-accent:hover {
+            background-color: hsl(var(--color-accent) / 0.8);
+        }
+        .club-card {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* Custom modal for alerts */
+        #customAlert {
+            transition: all 0.3s ease-out;
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        #customAlert.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-base text-base-color min-h-screen transition-colors duration-300">
+
+    <!-- Kontainer Utama -->
+    <div id="app" class="max-w-7xl mx-auto p-4 md:p-8">
+
+        <!-- Header dan Kontrol -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 pb-4 border-b border-base">
+            <h1 class="text-3xl font-extrabold text-primary mb-4 md:mb-0">Sistem Informasi Ekstrakurikuler</h1>
+            <div class="flex items-center space-x-4">
+                <button id="themeToggle" class="p-2 rounded-full bg-card shadow-lg hover:ring-2 hover:ring-accent transition-all duration-300" title="Ganti Tema">
+                    <!-- Icon Bulan/Matahari -->
+                    <svg id="themeIcon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                </button>
+                
+                <div id="authArea" class="flex items-center space-x-3">
+                    <div id="userInfo" class="text-sm font-medium p-2 rounded-xl bg-card border border-primary hidden"></div>
+                    <button id="showLoginButton" class="btn-primary p-2 md:p-3 rounded-xl font-semibold text-sm shadow-md transition-all duration-300">
+                        Masuk
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Pesan Selamat Datang dan Status Loading -->
+        <p id="welcomeMessage" class="text-lg mb-6 font-semibold text-base-color transition-colors duration-300">Memuat aplikasi...</p>
+        <p class="text-center text-gray-500" id="loadingMessage">Menghubungkan ke database...</p>
+
+        <!-- Tab Navigasi (Hanya muncul setelah Auth Ready) -->
+        <div id="mainContent" class="hidden">
+            <div id="privilegedTabs" class="flex border-b border-base mb-6 overflow-x-auto">
+                <button data-tab="list" class="tab-button py-2 px-4 text-sm md:text-base font-medium transition-colors border-b-2 border-transparent hover:border-accent flex-shrink-0">
+                    Daftar Eskul
+                </button>
+                <button data-tab="attendance" class="tab-button py-2 px-4 text-sm md:text-base font-medium transition-colors border-b-2 border-transparent hover:border-accent ml-4 flex-shrink-0 hidden" id="attendanceTab">
+                    Rekap Absensi
+                </button>
+                <button data-tab="manage" class="tab-button py-2 px-4 text-sm md:text-base font-medium transition-colors border-b-2 border-transparent hover:border-accent ml-4 flex-shrink-0 hidden" id="manageTab">
+                    Manajemen Eskul
+                </button>
+            </div>
+
+            <!-- Konten Tab Daftar Eskul (Public View) -->
+            <div id="tab-list" class="tab-content grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Daftar Eskul akan dirender di sini -->
+            </div>
+
+            <!-- Konten Tab Absensi (Pembina/Admin View) -->
+            <div id="tab-attendance" class="tab-content hidden">
+                <div id="attendanceView" class="mb-8">
+                    <h3 class="text-2xl font-semibold mb-4 text-primary">Rekap Absensi</h3>
+                    <select id="attendanceClubSelect" class="p-3 rounded-lg bg-card border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color mb-4 w-full md:w-1/3"></select>
+                    <div id="attendanceRecords" class="space-y-4">
+                        <!-- Rekap Absensi akan dirender di sini -->
+                    </div>
+                </div>
+
+                <!-- Form Catat Absensi (Hanya untuk Pembina/Admin) -->
+                <div id="attendanceFormContainer" class="p-6 bg-card rounded-xl shadow-lg border border-base">
+                    <h3 class="text-2xl font-semibold mb-4 text-accent">Catat Absensi</h3>
+                    <form id="recordAttendanceForm" class="space-y-4">
+                        <div>
+                            <label for="formClubSelect" class="block text-sm font-medium mb-1 text-base-color">Pilih Eskul</label>
+                            <select id="formClubSelect" required class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color"></select>
+                        </div>
+                        <div>
+                            <label for="formDateInput" class="block text-sm font-medium mb-1 text-base-color">Tanggal Absensi</label>
+                            <input type="date" id="formDateInput" required class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color">
+                        </div>
+                        <div>
+                            <label for="formStudentName" class="block text-sm font-medium mb-1 text-base-color">Nama Siswa / ID Siswa</label>
+                            <input type="text" id="formStudentName" placeholder="Contoh: Risa / S001" required class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color">
+                        </div>
+                        <div>
+                            <label for="formStatus" class="block text-sm font-medium mb-1 text-base-color">Status</label>
+                            <select id="formStatus" required class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color">
+                                <option value="Hadir">Hadir</option>
+                                <option value="Izin">Izin</option>
+                                <option value="Sakit">Sakit</option>
+                                <option value="Alfa">Alfa</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn-accent w-full p-3 rounded-xl font-semibold shadow-md">
+                            Simpan Absensi
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Konten Tab Manajemen (Admin View) -->
+            <div id="tab-manage" class="tab-content hidden">
+                <h3 class="text-2xl font-semibold mb-4 text-primary">Manajemen Data Ekstrakurikuler (Admin Saja)</h3>
+                
+                <div id="manageClubList" class="space-y-4">
+                    <!-- Daftar manajemen akan dirender di sini -->
+                </div>
+
+                <div id="editClubFormContainer" class="mt-8 p-6 bg-card rounded-xl shadow-lg border border-base hidden">
+                    <h3 class="text-2xl font-semibold mb-4 text-accent" id="formTitle">Tambah Eskul Baru</h3>
+                    <form id="editClubForm" class="space-y-4">
+                        <input type="hidden" id="editClubId">
+                        <div>
+                            <label for="clubName" class="block text-sm font-medium mb-1 text-base-color">Nama Eskul</label>
+                            <input type="text" id="clubName" required class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color">
+                        </div>
+                        <div>
+                            <label for="clubLocation" class="block text-sm font-medium mb-1 text-base-color">Lokasi</label>
+                            <input type="text" id="clubLocation" required class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color">
+                        </div>
+                        <div>
+                            <label for="clubSchedule" class="block text-sm font-medium mb-1 text-base-color">Jadwal</label>
+                            <input type="text" id="clubSchedule" required placeholder="Contoh: Setiap Rabu, Pukul 15.30" class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color">
+                        </div>
+                        <div>
+                            <label for="clubCoach" class="block text-sm font-medium mb-1 text-base-color">Pembina</label>
+                            <input type="text" id="clubCoach" required placeholder="Contoh: Pak Budi" class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color">
+                        </div>
+                        <div class="flex space-x-4">
+                            <button type="submit" class="btn-accent p-3 rounded-xl font-semibold shadow-md flex-grow">
+                                Simpan Data
+                            </button>
+                            <button type="button" id="cancelEdit" class="p-3 rounded-xl font-semibold shadow-md bg-gray-400 hover:bg-gray-500 text-white transition-colors">
+                                Batal
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Login (Password Based Role) -->
+    <div id="loginModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div id="loginModalContent" class="bg-card p-8 rounded-xl shadow-2xl max-w-sm w-full transition-all duration-300 transform scale-95">
+            <h2 class="text-2xl font-bold mb-6 text-center text-primary">Masuk Aplikasi</h2>
+            <div id="loginErrorMessage" class="hidden bg-red-100 text-red-700 p-3 rounded-lg mb-4 font-medium"></div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label for="passwordInput" class="block text-sm font-medium mb-1 text-base-color">Kata Sandi Akses</label>
+                    <input type="password" id="passwordInput" placeholder="Masukkan kata sandi..." class="w-full p-3 rounded-lg bg-base border border-base focus:ring-2 focus:ring-accent focus:border-accent outline-none text-base-color">
+                </div>
+                <button id="loginButton" class="btn-primary w-full p-3 rounded-xl font-semibold shadow-md">
+                    Masuk
+                </button>
+                <button id="closeLoginModal" type="button" class="w-full p-3 rounded-xl font-semibold shadow-md bg-gray-400 hover:bg-gray-500 text-white transition-colors">
+                    Kembali
+                </button>
+            </div>
+            <p class="mt-6 text-sm text-center text-gray-500">
+                Akses Siswa: <strong class="text-accent">123</strong> | Pembina: <strong class="text-accent">12345678</strong> | Admin: <strong class="text-accent">12345</strong>
+            </p>
+        </div>
+    </div>
+
+    <!-- Custom Alert/Notification -->
+    <div id="customAlert" class="fixed bottom-4 right-4 p-4 rounded-xl shadow-xl font-semibold z-50 max-w-xs"></div>
+
+    <!-- Script Firebase & Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, getDocs, serverTimestamp, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Variabel Global & Konfigurasi ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-eskul-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app = null;
+        let db = null;
+        let auth = null;
+        let userId = null;
+        let userRole = 'public'; // 'public', 'siswa', 'pembina', 'admin'
+        let isAuthReady = false;
+        let clubsData = []; 
+
+        const defaultClubs = [
+            { name: "Basket", location: "Lapangan Basket", schedule: "Senin & Kamis, 16.00", coach: "Pak Budi" },
+            { name: "Futsal", location: "Lapangan Futsal", schedule: "Selasa & Jumat, 15.30", coach: "Bu Ani" },
+            { name: "Voli", location: "Lapangan Voli", schedule: "Rabu, 15.00", coach: "Pak Cecep" },
+            { name: "Theater", location: "Aula Serbaguna", schedule: "Jumat, 16.00", coach: "Bu Sari" },
+            { name: "Seni Tari", location: "Studio Tari", schedule: "Selasa, 16.00", coach: "Bu Nina" },
+            { name: "Badminton", location: "GOR Sekolah", schedule: "Rabu & Sabtu, 10.00", coach: "Pak Budi" },
+            { name: "Karate", location: "Ruang Bela Diri", schedule: "Kamis, 15.30", coach: "Pak Toni" },
+            { name: "Silat", location: "Lapangan Utama", schedule: "Sabtu, 14.30", coach: "Pak Doni" },
+            { name: "Pramuka", location: "Lapangan Utama", schedule: "Jumat, 14.30", coach: "Bu Ani" },
+            { name: "Paskibra", location: "Lapangan Upacara", schedule: "Senin, 14.00", coach: "Pak Rahmat" },
+            { name: "PMR", location: "Ruang UKS", schedule: "Kamis, 14.00", coach: "Bu Rina" },
+        ];
+        
+        // --- Elemen DOM ---
+        const showLoginButton = document.getElementById('showLoginButton');
+        const loginModal = document.getElementById('loginModal');
+        const loginModalContent = document.getElementById('loginModalContent');
+        const closeLoginModal = document.getElementById('closeLoginModal');
+        const passwordInput = document.getElementById('passwordInput');
+        const loginButton = document.getElementById('loginButton');
+        const loginErrorMessage = document.getElementById('loginErrorMessage');
+        const welcomeMessage = document.getElementById('welcomeMessage');
+        const userInfo = document.getElementById('userInfo');
+        const mainContent = document.getElementById('mainContent');
+        const privilegedTabs = document.getElementById('privilegedTabs');
+        const attendanceTab = document.getElementById('attendanceTab');
+        const manageTab = document.getElementById('manageTab');
+        const attendanceClubSelect = document.getElementById('attendanceClubSelect');
+        const attendanceRecords = document.getElementById('attendanceRecords');
+        const formClubSelect = document.getElementById('formClubSelect');
+        const recordAttendanceForm = document.getElementById('recordAttendanceForm');
+        const manageClubList = document.getElementById('manageClubList');
+        const editClubForm = document.getElementById('editClubForm');
+        const loadingMessage = document.getElementById('loadingMessage');
+        const customAlert = document.getElementById('customAlert');
+
+        // --- Fungsi Helper Firebase & Data ---
+
+        const FIREBASE_DELAY = 1000;
+        const FIREBASE_RETRIES = 3;
+
+        async function firebaseFetch(callback, errorMessage) {
+            for (let i = 0; i < FIREBASE_RETRIES; i++) {
+                try {
+                    return await callback();
+                } catch (error) {
+                    // Hanya log error jika ini bukan error permission, atau jika ini percobaan terakhir
+                    if (error.code !== 'permission-denied' || i === FIREBASE_RETRIES - 1) {
+                         console.error(`${errorMessage} (Percobaan ${i + 1}):`, error);
+                    }
+                    if (i < FIREBASE_RETRIES - 1) {
+                        const delay = FIREBASE_DELAY * Math.pow(2, i) + Math.random() * 500;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    } else {
+                        console.error(`Gagal ${errorMessage} setelah ${FIREBASE_RETRIES} kali percobaan.`);
+                        return null; 
+                    }
+                }
+            }
+        }
+
+        const getClubsCollection = () => collection(db, 'artifacts', appId, 'public', 'data', 'clubs');
+        const getAttendanceCollection = () => collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
+
+        async function initializeClubsData() {
+            if (!db || !userId) return;
+            try {
+                const q = query(getClubsCollection());
+                // Menggunakan firebaseFetch untuk mengatasi masalah jaringan atau izin sementara
+                const snapshot = await firebaseFetch(() => getDocs(q), "mengambil data awal eskul");
+                
+                if (snapshot && snapshot.empty) {
+                    console.log("Koleksi eskul kosong. Menambahkan data awal...");
+                    for (const club of defaultClubs) {
+                        const clubId = club.name.toLowerCase().replace(/\s/g, '-'); 
+                        const clubRef = doc(getClubsCollection(), clubId);
+                        // Menggunakan firebaseFetch untuk setDoc
+                        await firebaseFetch(() => setDoc(clubRef, { ...club, createdAt: serverTimestamp() }), `menambahkan eskul ${club.name}`);
+                    }
+                }
+            } catch (error) {
+                console.error("Gagal inisialisasi data eskul:", error);
+            }
+        }
+        
+        // --- Inisialisasi Firebase & Otentikasi (REVISI BAGIAN INI) ---
+
+        async function initFirebase() {
+            if (!firebaseConfig) {
+                console.error("Firebase config tidak tersedia.");
+                alertUser("Error: Konfigurasi Firebase tidak ditemukan.", 'red');
+                return;
+            }
+
+            if (!app) {
+                app = initializeApp(firebaseConfig);
+                setLogLevel('error'); // Set to error to prevent excessive logging
+                db = getFirestore(app);
+                auth = getAuth(app);
+            }
+
+            // 1. Coba Sign-in dengan Custom Token (jika tersedia)
+            if (initialAuthToken) {
+                try {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                    console.log("Signed in with custom token.");
+                } catch (e) {
+                    console.error("Gagal signInWithCustomToken. Mencoba Anonim:", e);
+                }
+            }
+            
+            // 2. Fallback ke Anonymous Sign-In jika belum ada pengguna yang aktif
+            if (!auth.currentUser) {
+                try {
+                    await signInAnonymously(auth);
+                    console.log("Signed in anonymously.");
+                } catch (e) {
+                    console.error("Gagal sign in anonim:", e);
+                }
+            }
+
+            // 3. Menunggu sampai status Auth sepenuhnya siap dan userId diatur
+            return new Promise((resolve) => {
+                 const unsubscribe = onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        isAuthReady = true;
+                        unsubscribe(); // Berhenti mendengarkan setelah pengguna ditemukan
+                        resolve();
+                    }
+                });
+            });
+        }
+        
+        // --- Logic Login & Role ---
+
+        function getRoleFromPassword(password) {
+            const roleMap = {
+                '123': 'siswa',
+                '12345': 'admin',
+                '12345678': 'pembina',
+            };
+            return roleMap[password] || null;
+        }
+
+        function updateUIForRole(role) {
+            userRole = role;
+            const roleDisplay = {
+                'public': 'Pengunjung',
+                'siswa': 'Siswa',
+                'admin': 'Admin',
+                'pembina': 'Pembina'
+            };
+
+            const displayName = roleDisplay[userRole];
+            welcomeMessage.textContent = `Selamat datang, ${displayName}!`;
+            userInfo.innerHTML = `<strong>Peran:</strong> ${displayName}`;
+            
+            if (role === 'public') {
+                // Should only happen on initial load before anonymous sign-in
+                return;
+            }
+
+            userInfo.classList.remove('hidden');
+            
+            // Tentukan visibilitas Tab
+            attendanceTab.classList.toggle('hidden', role === 'siswa');
+            manageTab.classList.toggle('hidden', role !== 'admin');
+            
+            // Set tab default
+            switchTab('list');
+
+            // Set role for local storage (optional, for persistence)
+            localStorage.setItem('userRole', role);
+        }
+
+        function handleLogout() {
+            // Revert to public/default state
+            userRole = 'public';
+            updateUIForRole('public');
+            userInfo.classList.add('hidden');
+            showLoginButton.textContent = 'Masuk';
+            localStorage.removeItem('userRole');
+            
+            // Force anonymous sign-in again (optional, Firebase context usually persists)
+            signInAnonymously(auth).catch(e => console.error("Logout: Failed to sign in anonymously", e));
+        }
+
+        async function handleLogin(password) {
+            const role = getRoleFromPassword(password);
+
+            if (!role) {
+                loginErrorMessage.textContent = 'Kata sandi salah. Silakan coba lagi.';
+                loginErrorMessage.classList.remove('hidden');
+                return;
+            }
+
+            loginButton.disabled = true;
+            loginButton.textContent = 'Memproses...';
+            
+            updateUIForRole(role);
+            hideLoginModal();
+            showLoginButton.textContent = 'Keluar (' + role.toUpperCase() + ')';
+            
+            loginButton.disabled = false;
+            loginButton.textContent = 'Masuk';
+            alertUser(`Berhasil masuk sebagai ${role}.`, 'green');
+        }
+
+        // --- Fungsi Tampilan / Render UI ---
+
+        function renderClubsList(clubs) {
+            const listContainer = document.getElementById('tab-list');
+            listContainer.innerHTML = '';
+            
+            clubsData = clubs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+            if (clubsData.length === 0) {
+                 listContainer.innerHTML = `<p class="text-center col-span-full text-gray-500">Belum ada data eskul yang terdaftar.</p>`;
+                 return;
+            }
+
+            clubs.forEach(doc => {
+                const club = doc.data();
+                const card = document.createElement('div');
+                card.className = 'bg-card p-6 rounded-xl club-card border-t-4 border-primary hover:shadow-2xl transition-all duration-300 border border-base';
+                card.innerHTML = `
+                    <h3 class="text-2xl font-bold mb-3 text-primary">${club.name}</h3>
+                    <p class="text-sm font-medium mb-1 text-accent flex items-center">
+                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                         ${club.coach}
+                    </p>
+                    <div class="space-y-2 mt-4 text-base-color text-sm">
+                        <p class="flex items-center"><strong class="font-semibold w-24 text-primary">Lokasi:</strong> ${club.location}</p>
+                        <p class="flex items-center"><strong class="font-semibold w-24 text-primary">Jadwal:</strong> ${club.schedule}</p>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+
+            updateClubSelects(clubsData);
+        }
+
+        function updateClubSelects(clubs) {
+            const optionsHtml = clubs.map(club => `<option value="${club.id}">${club.name}</option>`).join('');
+            
+            attendanceClubSelect.innerHTML = `<option value="">-- Semua Eskul --</option>` + optionsHtml;
+            formClubSelect.innerHTML = optionsHtml;
+            
+            document.getElementById('formDateInput').valueAsDate = new Date();
+        }
+
+        function renderAttendanceRecords(records) {
+            attendanceRecords.innerHTML = '';
+            
+            const selectedClubId = attendanceClubSelect.value;
+            let recordsToShow = records;
+
+            if (selectedClubId) {
+                const clubName = clubsData.find(c => c.id === selectedClubId)?.name;
+                recordsToShow = records.filter(record => record.clubName === clubName);
+            }
+            
+            if (recordsToShow.length === 0) {
+                attendanceRecords.innerHTML = `<p class="p-4 bg-card rounded-lg text-center text-gray-500 border border-base">Belum ada data absensi yang tercatat ${selectedClubId ? 'untuk eskul ini' : ''}.</p>`;
+                return;
+            }
+            
+            recordsToShow.sort((a, b) => {
+                const dateA = a.date || '9999-12-31';
+                const dateB = b.date || '9999-12-31';
+                
+                if (dateA !== dateB) return dateB.localeCompare(dateA);
+
+                const timeA = a.timestamp?.seconds || 0;
+                const timeB = b.timestamp?.seconds || 0;
+                return timeB - timeA;
+            });
+
+            let lastDate = '';
+            recordsToShow.forEach(record => {
+                const date = record.date ? new Date(record.date + 'T00:00:00').toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) : new Date(record.timestamp?.seconds * 1000).toLocaleDateString('id-ID');
+                const time = record.timestamp?.seconds ? new Date(record.timestamp.seconds * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+                
+                if (date !== lastDate) {
+                    attendanceRecords.innerHTML += `<h4 class="text-lg font-bold mt-6 mb-2 border-b border-accent pb-1 text-primary">${date}</h4>`;
+                    lastDate = date;
+                }
+
+                const statusColor = {
+                    'Hadir': 'bg-green-100 text-green-800',
+                    'Izin': 'bg-blue-100 text-blue-800',
+                    'Sakit': 'bg-yellow-100 text-yellow-800',
+                    'Alfa': 'bg-red-100 text-red-800',
+                }[record.status] || 'bg-gray-100 text-gray-800';
+
+                const card = document.createElement('div');
+                card.className = 'flex flex-col sm:flex-row justify-between items-start sm:items-center p-4 bg-card rounded-lg shadow-md border border-base';
+                card.innerHTML = `
+                    <div>
+                        <p class="font-semibold text-base-color">${record.clubName}</p>
+                        <p class="text-sm text-gray-500">Siswa: ${record.studentName} (${time})</p>
+                        <p class="text-xs text-gray-400">Dicatat oleh: ${record.recordedBy}</p>
+                    </div>
+                    <span class="mt-2 sm:mt-0 px-3 py-1 text-xs font-semibold rounded-full ${statusColor} flex-shrink-0">
+                        ${record.status}
+                    </span>
+                `;
+                attendanceRecords.appendChild(card);
+            });
+        }
+
+        function renderManageList(clubs) {
+            manageClubList.innerHTML = '';
+            
+            const addButton = document.createElement('button');
+            addButton.className = 'btn-accent p-3 rounded-xl font-semibold shadow-md w-full mb-6 hover:shadow-lg';
+            addButton.textContent = 'Tambahkan Eskul Baru';
+            addButton.onclick = () => showClubForm();
+            manageClubList.appendChild(addButton);
+
+            clubs.forEach(doc => {
+                const club = doc.data();
+                const container = document.createElement('div');
+                container.className = 'flex flex-col md:flex-row justify-between items-start md:items-center p-4 bg-card rounded-lg shadow-md border-l-4 border-accent border border-base';
+                container.innerHTML = `
+                    <div class="flex-grow mb-2 md:mb-0">
+                        <p class="font-bold text-base-color text-primary">${club.name}</p>
+                        <p class="text-sm text-gray-500">${club.location} | ${club.schedule} | Pembina: ${club.coach}</p>
+                    </div>
+                    <div class="space-x-2 flex-shrink-0">
+                        <button class="text-blue-500 hover:text-blue-700 font-semibold text-sm p-1 rounded transition-colors" data-club-id="${doc.id}">
+                            Edit
+                        </button>
+                        <button class="text-red-500 hover:text-red-700 font-semibold text-sm p-1 rounded transition-colors" data-club-id="${doc.id}">
+                            Hapus
+                        </button>
+                    </div>
+                `;
+                
+                container.querySelector('button:nth-child(1)').onclick = (e) => showClubForm(doc.id, club);
+                container.querySelector('button:nth-child(2)').onclick = (e) => deleteClub(doc.id, club.name);
+                
+                manageClubList.appendChild(container);
+            });
+        }
+
+        // --- Fungsi Aksi CRUD ---
+
+        function showClubForm(id = null, club = {}) {
+            const formContainer = document.getElementById('editClubFormContainer');
+            const formTitle = document.getElementById('formTitle');
+            
+            formContainer.classList.remove('hidden');
+            manageClubList.classList.add('hidden');
+
+            document.getElementById('editClubId').value = id || '';
+            document.getElementById('clubName').value = club.name || '';
+            document.getElementById('clubLocation').value = club.location || '';
+            document.getElementById('clubSchedule').value = club.schedule || '';
+            document.getElementById('clubCoach').value = club.coach || '';
+
+            formTitle.textContent = id ? `Edit Eskul: ${club.name}` : 'Tambahkan Eskul Baru';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        
+        document.getElementById('cancelEdit').onclick = () => {
+            document.getElementById('editClubFormContainer').classList.add('hidden');
+            manageClubList.classList.remove('hidden');
+        };
+
+        editClubForm.onsubmit = async (e) => {
+            e.preventDefault();
+            if (userRole !== 'admin') { alertUser("Akses ditolak. Hanya Admin yang dapat mengelola data.", 'red'); return; }
+            
+            const id = document.getElementById('editClubId').value;
+            const name = document.getElementById('clubName').value.trim();
+            const location = document.getElementById('clubLocation').value.trim();
+            const schedule = document.getElementById('clubSchedule').value.trim();
+            const coach = document.getElementById('clubCoach').value.trim();
+
+            const clubData = { name, location, schedule, coach, updatedAt: serverTimestamp() };
+            const clubId = id || name.toLowerCase().replace(/\s/g, '-');
+            
+            try {
+                const clubRef = doc(getClubsCollection(), clubId);
+                // Menggunakan firebaseFetch untuk setDoc
+                await firebaseFetch(() => setDoc(clubRef, clubData, { merge: true }), id ? "mengubah data eskul" : "menambah data eskul");
+                
+                alertUser("Data eskul berhasil disimpan!", 'green');
+                document.getElementById('editClubFormContainer').classList.add('hidden');
+                manageClubList.classList.remove('hidden');
+            } catch (error) {
+                alertUser(`Gagal menyimpan data eskul: ${error.message}`, 'red');
+            }
+        };
+        
+        async function deleteClub(clubId, clubName) {
+            if (userRole !== 'admin') { alertUser("Akses ditolak. Hanya Admin yang dapat menghapus data.", 'red'); return; }
+            
+            if (!window.confirm(`APAKAH ANDA YAKIN ingin menghapus eskul "${clubName}"?`)) return;
+
+            try {
+                // Menggunakan firebaseFetch untuk deleteDoc
+                await firebaseFetch(() => deleteDoc(doc(getClubsCollection(), clubId)), "menghapus eskul");
+                alertUser("Eskul berhasil dihapus.", 'green');
+            } catch (error) {
+                alertUser(`Gagal menghapus eskul: ${error.message}`, 'red');
+            }
+        }
+        
+        recordAttendanceForm.onsubmit = async (e) => {
+            e.preventDefault();
+            if (userRole === 'siswa' || userRole === 'public') { alertUser("Akses ditolak. Hanya Admin/Pembina yang dapat mencatat absensi.", 'red'); return; }
+
+            const clubId = document.getElementById('formClubSelect').value;
+            const clubSelectElement = document.getElementById('formClubSelect');
+            const clubName = clubSelectElement.options[clubSelectElement.selectedIndex].text;
+            const dateStr = document.getElementById('formDateInput').value;
+            const studentName = document.getElementById('formStudentName').value.trim();
+            const status = document.getElementById('formStatus').value;
+            
+            if (!clubId || !dateStr || !studentName || !status) {
+                alertUser("Semua field wajib diisi.", 'red');
+                return;
+            }
+
+            try {
+                // Menggunakan firebaseFetch untuk addDoc
+                await firebaseFetch(() => addDoc(getAttendanceCollection(), {
+                    clubId: clubId,
+                    clubName: clubName,
+                    date: dateStr,
+                    studentName: studentName,
+                    status: status,
+                    recordedBy: userRole,
+                    timestamp: serverTimestamp()
+                }), "mencatat absensi");
+
+                alertUser(`Absensi ${studentName} (${status}) berhasil dicatat.`, 'green');
+                document.getElementById('formStudentName').value = '';
+            } catch (error) {
+                alertUser(`Gagal mencatat absensi: ${error.message}`, 'red');
+            }
+        };
+
+        // --- Listeners Realtime Firestore ---
+
+        function setupRealtimeListeners() {
+            if (!isAuthReady) {
+                console.error("Auth belum siap. Listener tidak dapat dipasang.");
+                return;
+            }
+
+            // 1. Listener untuk Daftar Eskul (Public/Shared data)
+            onSnapshot(query(getClubsCollection()), (snapshot) => {
+                if (!isAuthReady) return;
+                renderClubsList(snapshot.docs);
+                if (userRole === 'admin') {
+                    renderManageList(snapshot.docs);
+                }
+            }, (error) => console.error("Error listener eskul:", error));
+            
+            // 2. Listener untuk Absensi (Public/Shared data)
+            onSnapshot(query(getAttendanceCollection()), (snapshot) => {
+                if (!isAuthReady) return;
+                const records = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderAttendanceRecords(records);
+            }, (error) => console.error("Error listener absensi:", error));
+        }
+
+        // --- Fungsi Navigasi & UI ---
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                const isSelected = btn.getAttribute('data-tab') === tabName;
+                btn.classList.toggle('border-accent', isSelected);
+                btn.classList.toggle('text-accent', isSelected);
+                btn.classList.toggle('border-transparent', !isSelected);
+                btn.classList.toggle('text-base-color', !isSelected);
+                btn.classList.toggle('font-bold', isSelected);
+            });
+
+            // Re-apply filter for attendance tab
+            if (tabName === 'attendance') {
+                 // Trigger rendering of attendance records on tab switch
+                 if (userRole === 'pembina' || userRole === 'admin') {
+                     // The onSnapshot will handle the update, but we ensure the initial data is filtered
+                     onSnapshot(query(getAttendanceCollection()), (snapshot) => {
+                        if (!isAuthReady) return;
+                        const records = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                        renderAttendanceRecords(records);
+                     });
+                 }
+            }
+        }
+
+        function alertUser(message, type = 'blue') {
+            customAlert.textContent = message;
+            customAlert.className = 'fixed bottom-4 right-4 p-4 rounded-xl shadow-xl font-semibold z-50 transition-transform duration-300 transform max-w-xs';
+            
+            let bgColor, textColor;
+            if (type === 'green') {
+                bgColor = 'bg-green-500'; textColor = 'text-white';
+            } else if (type === 'red') {
+                bgColor = 'bg-red-500'; textColor = 'text-white';
+            } else {
+                bgColor = 'bg-blue-500'; textColor = 'text-white';
+            }
+            
+            customAlert.classList.add(bgColor, textColor, 'show');
+
+            setTimeout(() => customAlert.classList.remove('show'), 5000);
+            setTimeout(() => {
+                customAlert.classList.remove(bgColor, textColor);
+                customAlert.textContent = '';
+            }, 5300);
+        }
+
+        // --- Fungsi Modal Login ---
+
+        function showLoginModal() {
+            loginModal.classList.remove('hidden');
+            setTimeout(() => {
+                loginModal.classList.remove('opacity-0', 'pointer-events-none');
+                loginModalContent.classList.remove('scale-95');
+                passwordInput.focus();
+            }, 10);
+        }
+
+        function hideLoginModal() {
+            loginModal.classList.add('opacity-0', 'pointer-events-none');
+            loginModalContent.classList.add('scale-95');
+            passwordInput.value = '';
+            loginErrorMessage.classList.add('hidden');
+            setTimeout(() => loginModal.classList.add('hidden'), 300);
+        }
+
+        // --- Setup Awal Aplikasi ---
+        
+        async function initApp() {
+            loadingMessage.textContent = 'Menghubungkan ke server...';
+            // 1. Inisialisasi Firebase & memastikan pengguna diautentikasi
+            await initFirebase(); 
+            
+            loadingMessage.textContent = 'Memuat data awal...';
+            // 2. Pastikan data awal ada (Hanya jika otentikasi berhasil)
+            await initializeClubsData();
+
+            // 3. Atur UI ke mode default (siswa, atau peran yang disimpan)
+            const savedRole = localStorage.getItem('userRole') || 'siswa'; // Default ke siswa
+            updateUIForRole(savedRole);
+            
+            // 4. Mulai listener data realtime
+            setupRealtimeListeners();
+            setupThemeToggle();
+
+            // 5. Sembunyikan pesan loading dan tampilkan konten utama
+            loadingMessage.classList.add('hidden');
+            mainContent.classList.remove('hidden');
+            switchTab('list');
+        }
+
+
+        // --- Setup Event Listeners ---
+
+        showLoginButton.addEventListener('click', () => {
+            if (userRole === 'public' || userRole === 'siswa') {
+                showLoginModal();
+            } else {
+                handleLogout();
+            }
+        });
+        closeLoginModal.addEventListener('click', hideLoginModal);
+
+        loginButton.addEventListener('click', () => {
+            handleLogin(passwordInput.value.trim());
+        });
+        passwordInput.addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') handleLogin(passwordInput.value.trim());
+        });
+
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const tabName = e.target.getAttribute('data-tab');
+                switchTab(tabName);
+            });
+        });
+
+        attendanceClubSelect.addEventListener('change', () => {
+            // Trigger rendering of attendance records to apply filter
+            if (isAuthReady) {
+                 onSnapshot(query(getAttendanceCollection()), (snapshot) => {
+                    if (!isAuthReady) return;
+                    const records = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderAttendanceRecords(records);
+                 });
+            }
+        });
+
+
+        // --- Fitur Ganti Tema ---
+        function setupThemeToggle() {
+            const themeToggle = document.getElementById('themeToggle');
+            const themeIcon = document.getElementById('themeIcon');
+            let isDarkTheme = false;
+
+            const applyTheme = (isDark) => {
+                if (isDark) {
+                    document.body.classList.add('theme-dark');
+                    localStorage.setItem('theme', 'dark');
+                    // Icon Bulan (Moon)
+                    themeIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />`;
+                } else {
+                    document.body.classList.remove('theme-dark');
+                    localStorage.setItem('theme', 'light');
+                    // Icon Matahari (Sun)
+                    themeIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />`;
+                }
+            };
+
+            // Load saved theme
+            if (localStorage.getItem('theme') === 'dark' || 
+                (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                applyTheme(true);
+                isDarkTheme = true;
+            } else {
+                applyTheme(false);
+            }
+
+
+            themeToggle.addEventListener('click', () => {
+                isDarkTheme = !isDarkTheme;
+                applyTheme(isDarkTheme);
+            });
+        }
+
+        // Jalankan aplikasi saat jendela dimuat
+        window.onload = initApp;
+    </script>
+</body>
+</html>
